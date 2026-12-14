@@ -2,9 +2,11 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>Monte sua camisa</title>
-<meta name="claude:search" content="Jogo de arrastar e soltar para treinar onde vai cada insígnia e pin na camisa cáqui do uniforme de gala do Desbravador. Numa camisa única vista de frente, o jogador informa o nome, solta lenço, prendedor, distintivos de função e de batismo, tira com o nome, classes regulares e avançadas, insígnia de excelência, tira do clube, emblemas D1, D2 e de campo e divisa de classe no peito e nas mangas, sem dicas, e no fim pede a nota. A nota mostra um contorno de onde cada peça devia ficar e a distância até o lugar certo. Visual em verde, cáqui e amarelo.">
+<meta name="claude:search" content="Jogo de arrastar e soltar para treinar onde vai cada insígnia e pin na camisa cáqui do uniforme de gala do Desbravador. Numa camisa única vista de frente, numa tela fixa que não rola, o jogador informa o nome, solta lenço, prendedor, distintivos de função e de batismo, tira com o nome, classes regulares e avançadas, insígnia de excelência, tira do clube, emblemas D1, D2 e de campo e divisa de classe no peito e nas mangas, sem dicas, e no fim pede a nota. A nota mostra um contorno de onde cada peça devia ficar e a distância até o lugar certo. Visual em verde, cáqui e amarelo.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
@@ -12,54 +14,70 @@
 :root{color-scheme:light dark;--bg:light-dark(#efe7d4,#0c1912);--ink:light-dark(#1c2a21,#ede6d4);--painel:light-dark(#fbf7ee,#14281c);--linha:light-dark(#d6c8aa,#2a4535);--suave:light-dark(#55665a,#a7b7aa);--verde:#12452d;--amarelo:#f4c20d;--erro:#c8102e;--ok:#1d8048;--meio:#d08a00;--mesa:light-dark(#e3d6b8,#10241a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
-button{font:inherit;color:inherit}
+
+/* Tela fixa: a página nunca rola. Só rolam a barra de peças e a lista da nota. */
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+header,main{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+header,.aviso{flex:none;touch-action:none}
+button{font:inherit;color:inherit;touch-action:manipulation}
 button:focus-visible{outline:3px solid var(--amarelo);outline-offset:2px}
-header{background:var(--verde);color:#f7f1e3;padding:14px max(16px,3vw);display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between;background-image:repeating-linear-gradient(135deg,#ffffff08 0 14px,transparent 14px 28px)}
-h1{font:700 clamp(28px,4vw,44px)/1.05 'Barlow Condensed',Barlow,sans-serif;margin:0}
-h1 span{display:block;font:500 15px/1.3 Barlow,sans-serif;opacity:.85;margin-top:4px}
-.btn{min-height:44px;padding:0 16px;font-weight:600;font-size:15px;border:1px solid #ffffff45;border-radius:10px;background:transparent;cursor:pointer}
+
+header{background:var(--verde);color:#f7f1e3;padding:8px max(12px,2vw);padding-top:max(8px,env(safe-area-inset-top));display:flex;gap:8px 16px;align-items:center;justify-content:space-between;background-image:repeating-linear-gradient(135deg,#ffffff08 0 14px,transparent 14px 28px)}
+h1{font:700 clamp(22px,3vw,36px)/1.05 'Barlow Condensed',Barlow,sans-serif;margin:0;white-space:nowrap}
+h1 span{display:block;font:500 13px/1.3 Barlow,sans-serif;opacity:.85;margin-top:2px}
+.topo{display:flex;gap:6px;flex:none}
+.btn{min-height:40px;padding:0 12px;font-weight:600;font-size:14px;border:1px solid #ffffff45;border-radius:10px;background:transparent;cursor:pointer}
 .btn:hover{background:#ffffff18}
-.aviso{margin:0;background:light-dark(#fff1bd,#33300f);padding:8px max(16px,3vw);font-size:14px;border-bottom:1px solid var(--linha)}
+#trocar-nome{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aviso{margin:0;background:light-dark(#fff1bd,#33300f);padding:5px max(12px,2vw);font-size:13px;border-bottom:1px solid var(--linha);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .curto{display:none}
-main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;padding:16px max(16px,3vw) 24px;max-width:1360px;margin:0 auto}
-.tabuleiro{display:grid;justify-items:center;background:radial-gradient(ellipse at 30% 0%,light-dark(#f4ecd9,#173324),var(--mesa) 70%);border-radius:18px;padding:12px;border:1px solid var(--linha)}
-#p-frente{width:100%;max-width:640px}
-.painel{margin:0;background:var(--painel);border:1px solid var(--linha);border-radius:14px;padding:10px 8px;text-align:center;box-shadow:0 2px 0 var(--linha)}
-.painel svg{width:100%;height:auto;display:block;user-select:none;-webkit-user-select:none}
-figcaption{font:700 19px/1.1 'Barlow Condensed',sans-serif;margin-bottom:4px}
-figcaption small{display:block;font:500 13px/1.3 Barlow,sans-serif;color:var(--suave)}
-.lados{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--suave);padding:0 6px}
+
+main{flex:1;min-height:0;width:100%;max-width:1400px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) clamp(230px,30vw,350px);grid-template-rows:minmax(0,1fr);gap:12px;padding:10px max(12px,2vw);padding-bottom:max(10px,env(safe-area-inset-bottom))}
+
+/* Camisa: ocupa o espaço que sobrar e não deixa o navegador rolar nem dar zoom */
+.tabuleiro{min-height:0;display:flex;touch-action:none;background:radial-gradient(ellipse at 30% 0%,light-dark(#f4ecd9,#173324),var(--mesa) 70%);border-radius:16px;padding:8px;border:1px solid var(--linha)}
+.painel{flex:1;min-height:0;margin:0;display:flex;flex-direction:column;background:var(--painel);border:1px solid var(--linha);border-radius:12px;padding:6px 6px 4px;text-align:center;box-shadow:0 2px 0 var(--linha)}
+.painel svg{flex:1;min-height:0;width:100%;height:100%;display:block;touch-action:none}
+figcaption{flex:none;font:700 18px/1.1 'Barlow Condensed',sans-serif}
+figcaption small{font:500 13px/1.3 Barlow,sans-serif;color:var(--suave);margin-left:8px}
+.lados{flex:none;display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--suave);padding:0 4px}
 .colocado{cursor:grab;touch-action:none}
 .colocado.pego{opacity:.55}
 body.avaliado .colocado{cursor:default}
 .gabarito{pointer-events:none}
-aside{display:flex;flex-direction:column;gap:12px}
-#msg{border-radius:12px;padding:12px 14px;background:var(--painel);border:1px solid var(--linha);border-left:6px solid var(--amarelo);margin:0}
-#msg b{display:block;font:700 18px/1.2 'Barlow Condensed',sans-serif;margin-bottom:2px}
-h2{font:700 20px/1.1 'Barlow Condensed',sans-serif;margin:0 0 8px}
-#bandeja{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px;min-height:60px;border-radius:12px}
-#bandeja.alvo{outline:3px dashed var(--suave);outline-offset:4px}
-.peca{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px 4px;min-height:82px;border-radius:12px;border:2px solid var(--linha);background:var(--painel);font-weight:600;font-size:12px;line-height:1.15;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
-.peca svg{width:52px;height:38px;pointer-events:none}
+
+/* Coluna das peças / da nota */
+aside{min-height:0;display:flex;flex-direction:column}
+#jogando{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
+#jogando[hidden],#resultado[hidden]{display:none}
+#msg{flex:none;border-radius:12px;padding:8px 12px;background:var(--painel);border:1px solid var(--linha);border-left:6px solid var(--amarelo);margin:0;font-size:15px;line-height:1.35}
+#msg b{display:block;font:700 17px/1.2 'Barlow Condensed',sans-serif;margin-bottom:2px}
+.pecas{flex:1;min-height:0;display:flex;flex-direction:column}
+h2{flex:none;font:700 19px/1.1 'Barlow Condensed',sans-serif;margin:0 0 6px}
+#bandeja{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));align-content:start;gap:6px;padding:2px;border-radius:12px}
+#bandeja.alvo{outline:3px dashed var(--suave);outline-offset:2px}
+.peca{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px 4px;min-height:80px;border-radius:12px;border:2px solid var(--linha);background:var(--painel);font-weight:600;font-size:12px;line-height:1.15;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.peca svg{width:50px;height:36px;pointer-events:none}
 .peca[aria-pressed=true]{border-color:var(--amarelo);box-shadow:0 0 0 3px #f4c20d70}
 .peca.pego{opacity:.35}
 .vazio{grid-column:1/-1;color:var(--suave);font-size:14px;margin:0;align-self:center}
-.acoes{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.acoes button{min-height:48px;padding:0 20px;border-radius:12px;border:1px solid var(--linha);background:transparent;font-weight:700;font-size:16px;cursor:pointer}
+.acoes{flex:none;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.acoes button{min-height:46px;padding:0 18px;border-radius:12px;border:1px solid var(--linha);background:transparent;font-weight:700;font-size:16px;cursor:pointer}
 .acoes button.principal{background:var(--verde);color:#f7f1e3;border-color:var(--verde)}
-.acoes button:disabled{opacity:.45;cursor:not-allowed}
-#contagem{font-size:14px;color:var(--suave)}
-.bloco{margin-top:12px}
+#contagem{font-size:13px;color:var(--suave);line-height:1.3}
+#demo{flex:none}
 .fantasma{position:fixed;left:0;top:0;pointer-events:none;z-index:50}
 .fantasma svg{width:100%;height:100%;display:block}
-#resultado[hidden]{display:none}
-#resultado{display:flex;flex-direction:column;gap:12px}
-.nota{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
-.nota b{font:700 64px/1 'Barlow Condensed',sans-serif}
-.nota span{font:700 20px/1.2 'Barlow Condensed',sans-serif}
-.nota small{display:block;width:100%;font-size:14px;color:var(--suave)}
+
+/* Nota: o topo fica parado e só a lista rola */
+#resultado{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+.res-topo{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap}
+.nota{display:flex;align-items:baseline;gap:10px}
+.nota b{font:700 56px/1 'Barlow Condensed',sans-serif}
+.nota span{font:700 19px/1.2 'Barlow Condensed',sans-serif}
+.res-corpo{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;display:flex;flex-direction:column;gap:8px;padding-right:2px}
+.res-corpo small{display:block;font-size:14px;color:var(--suave);line-height:1.35}
 #lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 #lista li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:4px 10px;align-items:start;background:var(--painel);border:1px solid var(--linha);border-radius:12px;padding:10px 12px}
 .num{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;color:#fff}
@@ -69,38 +87,47 @@ h2{font:700 20px/1.1 'Barlow Condensed',sans-serif;margin:0 0 8px}
 #lista .regra{color:var(--suave);font-size:13px}
 #lista .pts{font:700 22px/1 'Barlow Condensed',sans-serif}
 .legenda{font-size:13px;color:var(--suave);margin:0}
-.topo{display:flex;gap:8px;flex-wrap:wrap}
-#trocar-nome{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
 dialog{border:0;border-radius:16px;padding:0;width:min(440px,92vw);background:var(--painel);color:var(--ink);box-shadow:0 20px 60px #0007}
 dialog::backdrop{background:#0b1a12d9}
 .dlg{padding:22px;display:flex;flex-direction:column;gap:10px}
 .dlg h3{font:700 30px/1.05 'Barlow Condensed',sans-serif;margin:0}
 .dlg label{font-weight:600}
-.dlg input{font:inherit;font-size:17px;min-height:48px;padding:0 14px;border-radius:10px;border:2px solid var(--linha);background:var(--bg);color:var(--ink)}
+.dlg input{font:inherit;font-size:17px;min-height:48px;padding:0 14px;border-radius:10px;border:2px solid var(--linha);background:var(--bg);color:var(--ink);user-select:text;-webkit-user-select:text}
 .dlg input:focus-visible{outline:3px solid var(--amarelo);outline-offset:1px}
 .erro-form{color:var(--erro);font-size:14px;margin:0;min-height:1.2em}
-.nota small+small{margin-top:-6px}
-@media(min-width:901px){.tabuleiro{position:sticky;top:12px;align-self:start}}
-@media(max-width:900px){
-  main{grid-template-columns:minmax(0,1fr);padding-bottom:0}
-  body:not(.avaliado) aside{position:sticky;bottom:0;z-index:5;background:var(--bg);margin:0 calc(-1*max(16px,3vw));padding:10px max(16px,3vw) 12px;border-top:1px solid var(--linha);gap:8px;box-shadow:0 -6px 16px #0000001a}
-  #msg{padding:6px 10px;font-size:14px;line-height:1.35}
-  #msg b{font-size:16px}
+
+/* Em pé (celular, tablet): camisa em cima, barra de peças embaixo, rolando para o lado */
+@media(orientation:portrait){
+  main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:8px;padding:8px 10px;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+  body.avaliado main{grid-template-rows:minmax(0,1.15fr) minmax(0,1fr)}
+  #jogando{gap:6px}
+  .pecas{flex:none}
   h2{display:none}
-  .bloco{margin-top:8px}
-  #bandeja{display:flex;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:4px}
-  .peca{flex:0 0 88px;min-height:80px;padding:6px 4px;scroll-snap-align:start;touch-action:pan-x}
-  .peca svg{width:42px;height:34px}
+  #bandeja{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;padding:2px 2px 6px}
+  .peca{flex:0 0 84px;min-height:76px;scroll-snap-align:start;touch-action:pan-x}
+  .peca svg{width:44px;height:34px}
   .acoes button{min-height:44px}
+  .nota b{font-size:44px}
 }
-@media(max-width:640px){
-  header{padding:10px 16px}
-  #trocar-nome{max-width:130px}
-  h1 span,.longo,#msg b{display:none}
-  .curto{display:inline}
-  .aviso{font-size:13px;padding:6px 16px}
-  .tabuleiro{padding:6px}
-  .painel{padding:8px 4px}
+/* Telas pequenas e telas baixas: menos texto em volta da camisa */
+@media(max-width:700px),(max-height:560px){
+  h1 span,.aviso,#msg b{display:none}
+  figcaption small{display:none}
+  #msg{font-size:14px;padding:6px 10px}
+  .tabuleiro{padding:4px;border-radius:12px}
+}
+@media(max-width:420px){
+  #trocar-nome{max-width:110px}
+  .btn{padding:0 10px}
+  h1{font-size:21px}
+}
+@media(max-height:480px) and (orientation:landscape){
+  header{padding-top:4px;padding-bottom:4px}
+  .btn{min-height:34px}
+  figcaption{display:none}
+  #msg{display:none}
+  .acoes button{min-height:40px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -113,26 +140,32 @@ dialog::backdrop{background:#0b1a12d9}
 <p class="aviso"><span class="longo">As posições seguem o quadro <b>“Posição dos itens permitidos no uniforme”</b> (Desbravadores, feminino e masculino, 10 a 15 anos), sem a faixa.</span><span class="curto">Posições do quadro <b>“Posição dos itens permitidos no uniforme”</b>, sem a faixa.</span></p>
 <main>
   <section class="tabuleiro" id="tabuleiro" aria-label="Camisa do uniforme">
-    <figure class="painel" id="p-frente"><figcaption>Camisa de gala<small>a camisa está virada para você</small></figcaption><svg viewBox="20 10 480 404" data-painel="frente" role="img" aria-label="Camisa vista de frente, com as duas mangas"></svg><div class="lados"><span>← lado direito de quem veste</span><span>lado esquerdo →</span></div></figure>
+    <figure class="painel" id="p-frente"><figcaption>Camisa de gala<small>virada para você</small></figcaption><svg viewBox="20 10 480 404" data-painel="frente" role="img" aria-label="Camisa vista de frente, com as duas mangas"></svg><div class="lados"><span>← lado direito de quem veste</span><span>lado esquerdo →</span></div></figure>
   </section>
   <aside>
     <div id="jogando">
       <p id="msg" role="status" aria-live="polite"><b>Vista a camisa</b>Arraste cada peça até o lugar dela. Para tirar, arraste de volta para cá.</p>
-      <div class="bloco">
+      <div class="pecas">
         <h2>Peças</h2>
         <div id="bandeja" aria-label="Peças para colocar"></div>
       </div>
-      <div class="acoes bloco">
+      <div class="acoes">
         <button type="button" class="principal" id="ver-nota">Ver minha nota</button>
         <span id="contagem"></span>
       </div>
-      <p id="demo" class="legenda bloco" hidden>Modo demonstração: os treinos não ficam salvos.</p>
+      <p id="demo" class="legenda" hidden>Modo demonstração: os treinos não ficam salvos.</p>
     </div>
     <div id="resultado" hidden>
-      <div class="nota"><b id="nota-num">0</b><span id="nota-txt"></span><small id="nota-salvo"></small><small id="nota-melhor"></small></div>
-      <p class="legenda">Na camisa, o contorno tracejado mostra onde cada peça devia ficar, e a linha mostra a distância até lá. Um pouco fora do lugar ainda vale 100.</p>
-      <ol id="lista"></ol>
-      <div class="acoes"><button type="button" class="principal" id="nova">Nova tentativa</button></div>
+      <div class="res-topo">
+        <div class="nota"><b id="nota-num">0</b><span id="nota-txt"></span></div>
+        <div class="acoes"><button type="button" class="principal" id="nova">Nova tentativa</button></div>
+      </div>
+      <div class="res-corpo" id="res-corpo">
+        <small id="nota-salvo"></small>
+        <small id="nota-melhor"></small>
+        <p class="legenda">Na camisa, o contorno tracejado mostra onde cada peça devia ficar, e a linha mostra a distância até lá. Um pouco fora do lugar ainda vale 100.</p>
+        <ol id="lista"></ol>
+      </div>
     </div>
   </aside>
 </main>

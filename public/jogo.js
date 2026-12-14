@@ -112,8 +112,15 @@
   const instrucao = () => dizer('Vista a camisa', 'Arraste cada peça até o lugar dela. Para tirar, arraste de volta para cá.');
 
   // ---------- Coordenadas
+  // Área da camisa na tela: o desenho é centralizado e encolhido para caber, então
+  // usa o retângulo do viewBox (e não o do elemento <svg>, que pode ter sobras).
+  function areaNaTela(svg) {
+    const vb = svg.viewBox.baseVal, m = svg.getScreenCTM();
+    const a = new DOMPoint(vb.x, vb.y).matrixTransform(m), b = new DOMPoint(vb.x + vb.width, vb.y + vb.height).matrixTransform(m);
+    return { left: Math.min(a.x, b.x), right: Math.max(a.x, b.x), top: Math.min(a.y, b.y), bottom: Math.max(a.y, b.y) };
+  }
   function painelEm(cx, cy) {
-    return paineis().find(svg => { const r = svg.getBoundingClientRect(); return cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom; }) || null;
+    return paineis().find(svg => { const r = areaNaTela(svg); return cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom; }) || null;
   }
   function paraSVG(svg, cx, cy) {
     const p = new DOMPoint(cx, cy).matrixTransform(svg.getScreenCTM().inverse());
@@ -137,7 +144,7 @@
     st.sel = null;
     if (drag.origem === 'camisa') drag.el.style.visibility = 'hidden'; else drag.el.classList.add('pego');
     const it = itemPorId[drag.id];
-    const svg0 = svgDe('frente'), esc0 = svg0.getBoundingClientRect().width / svg0.viewBox.baseVal.width;
+    const esc0 = svgDe('frente').getScreenCTM().a; // pixels de tela por unidade da camisa
     fantasma.style.width = `${it.tam.w * esc0}px`;
     fantasma.style.height = `${it.tam.h * esc0}px`;
     fantasma.innerHTML = arteHTML(it);
@@ -179,10 +186,30 @@
 
   window.addEventListener('pointermove', e => {
     if (!drag || e.pointerId !== drag.pid) return;
-    if (!drag.ativo) { if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 8) return; ativar(); }
+    if (!drag.ativo) {
+      const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+      if (Math.hypot(dx, dy) < 8) return;
+      // Na barra de peças, com o dedo: deslizar no sentido da barra rola a barra;
+      // puxar para o outro lado (em direção à camisa) pega a peça.
+      if (drag.toque && drag.origem === 'bandeja') {
+        const eixo = getComputedStyle(drag.el).touchAction;
+        if ((eixo === 'pan-x' && Math.abs(dx) > Math.abs(dy)) || (eixo === 'pan-y' && Math.abs(dy) > Math.abs(dx))) { drag = null; return; }
+      }
+      ativar();
+    }
     e.preventDefault();
     mover(e);
   }, { passive: false });
+  // Tela travada: o dedo nunca rola nem dá zoom na página. Só rolam a barra de peças
+  // e a lista da nota (e, enquanto uma peça é arrastada, nem elas).
+  const ROLAVEIS = '#bandeja, #res-corpo, dialog';
+  document.addEventListener('touchmove', e => {
+    if ((drag && drag.ativo) || e.touches.length > 1 || !e.target.closest?.(ROLAVEIS)) e.preventDefault();
+  }, { passive: false });
+  ['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault()));
+  document.addEventListener('dblclick', e => { if (!e.target.closest('dialog')) e.preventDefault(); });
+  document.addEventListener('contextmenu', e => { if (e.target.closest('main')) e.preventDefault(); });
+
   window.addEventListener('pointerup', e => { if (drag && e.pointerId === drag.pid) { if (drag.ativo) soltar(e, false); else drag = null; } });
   window.addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.pid) { if (drag.ativo) soltar(e, true); else drag = null; } });
 
@@ -269,7 +296,7 @@
     $('#lista').innerHTML = res.map(r => `<li><span class="num n-${classe(r.nota)}">${r.n}</span><div><strong>${esc(r.it.nome)}</strong><p>${esc(r.txt)}</p><p class="regra">Onde vai: ${esc(r.it.regra)}</p></div><span class="pts">${r.nota}</span></li>`).join('');
     $('#jogando').hidden = true;
     $('#resultado').hidden = false;
-    if (matchMedia('(max-width: 900px)').matches) $('#p-frente').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    $('#res-corpo').scrollTop = 0;
   }
 
   function novaTentativa() {
