@@ -8,6 +8,7 @@
   const COR = { ok: '#1d8048', meio: '#d08a00', erro: '#c8102e' };
   const OFFSET_TOQUE = 46; // no celular a peça fica acima do dedo, para dar para ver
   document.querySelectorAll('.versao-num').forEach(el => { el.textContent = window.VERSAO || '?'; });
+  document.querySelectorAll('.versao-curta').forEach(el => { el.textContent = String(window.VERSAO || '?').split(' ')[0]; });
 
   const ler = (k, p) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : p; } catch { return p; } };
   const gravar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } };

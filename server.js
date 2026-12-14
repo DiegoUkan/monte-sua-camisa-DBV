@@ -182,7 +182,11 @@ async function admin(req, res, chave, resto) {
   if (!chaveOk(chave)) return naoEncontrada(res);
   if (!resto) return enviarAdm(res, 308, '', 'text/plain; charset=utf-8', { Location: `/admin/${CHAVE}/` });
   if (req.method === 'GET' || req.method === 'HEAD') {
-    const arq = { '/': 'index.html', '/admin.js': 'admin.js' }[resto];
+    if (resto === '/') {
+      res.writeHead(200, { ...CABECALHOS, ...PRIVADO, 'Content-Type': TIPOS['.html'], 'Cache-Control': 'no-store' });
+      return res.end(req.method === 'HEAD' ? undefined : PAGINA_ADMIN);
+    }
+    const arq = { '/admin.js': 'admin.js' }[resto];
     if (arq) {
       res.writeHead(200, { ...CABECALHOS, ...PRIVADO, 'Content-Type': TIPOS[path.extname(arq)], 'Cache-Control': 'no-store' });
       return req.method === 'HEAD' ? res.end() : fs.createReadStream(path.join(ADMIN, arq)).on('error', () => res.destroy()).pipe(res);
@@ -246,10 +250,28 @@ async function admin(req, res, chave, resto) {
 }
 
 // ---------- Arquivos do site
+// As páginas citam cada script com a impressão digital do conteúdo (jogo.js?v=1a2b3c4d5e).
+// Assim o celular sempre baixa o código novo depois de uma atualização, mesmo que um proxy
+// (o Cloudflare do túnel, por exemplo) mande o navegador guardar os .js por horas.
+const digital = arq => crypto.createHash('sha256').update(fs.readFileSync(arq)).digest('hex').slice(0, 10);
+function comDigitais(pasta, html) {
+  return fs.readFileSync(path.join(pasta, html), 'utf8').replace(/(<script src=")([\w.-]+\.js)(")/g, (m, a, nome, b) => {
+    const arq = path.join(pasta, nome);
+    return fs.existsSync(arq) ? `${a}${nome}?v=${digital(arq)}${b}` : m;
+  });
+}
+// a versão já vai escrita na página: aparece mesmo que o navegador ainda tenha um jogo.js antigo
+const PAGINA_JOGO = comDigitais(PUBLICO, 'index.html')
+  .replaceAll('<span class="versao-num"></span>', `<span class="versao-num">${VERSAO.replace(/[<>&"]/g, '')}</span>`)
+  .replaceAll('<span class="versao-curta"></span>', `<span class="versao-curta">${VERSAO.split(' ')[0].replace(/[<>&"]/g, '')}</span>`);
+const PAGINA_ADMIN = comDigitais(ADMIN, 'index.html');
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.ico': 'image/x-icon', '.json': 'application/json' };
 function arquivo(req, res, url) {
   let rel = decodeURIComponent(url.pathname);
-  if (rel === '/' || rel === '') rel = '/index.html';
+  if (rel === '/' || rel === '' || rel === '/index.html') {
+    res.writeHead(200, { ...CABECALHOS, 'Content-Type': TIPOS['.html'], 'Cache-Control': 'no-cache' });
+    return res.end(req.method === 'HEAD' ? undefined : PAGINA_JOGO);
+  }
   const alvo = path.normalize(path.join(PUBLICO, rel));
   if (!alvo.startsWith(PUBLICO + path.sep)) return erro(res, 403, 'Proibido.');
   fs.stat(alvo, (e, st) => {

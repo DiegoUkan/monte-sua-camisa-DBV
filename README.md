@@ -68,8 +68,12 @@ E inicie o app de novo pelo CasaOS (ou reinstale colando o mesmo YAML). Os trein
 `/DATA/AppData/monte-sua-camisa/data` e continuam lá.
 
 Só reiniciar o app no CasaOS **não** baixa a versão nova: é preciso o `docker pull` acima. Para conferir qual versão
-está rodando, abra `http://IP-DO-CASAOS:8080/api/saude` ou, no jogo, toque em **Seu nome**: a versão aparece embaixo
-da janela. Ela também aparece na primeira linha do log do app. O número fica em `public/versao.js`.
+está rodando, olhe o canto de baixo do jogo (por exemplo `v1.5`) ou abra `http://IP-DO-CASAOS:8080/api/saude`.
+Ela também aparece na primeira linha do log do app. O número fica em `public/versao.js`.
+
+O servidor põe uma impressão digital do conteúdo no endereço de cada script (`jogo.js?v=...`). Por isso o celular
+sempre baixa o código novo depois de uma atualização, mesmo atrás do Cloudflare, que manda o navegador guardar
+arquivos `.js` por 4 horas.
 
 ## Backup do banco
 
