@@ -7,6 +7,7 @@
   const itemPorId = Object.fromEntries(D.itens.map(it => [it.id, it]));
   const COR = { ok: '#1d8048', meio: '#d08a00', erro: '#c8102e' };
   const OFFSET_TOQUE = 46; // no celular a peça fica acima do dedo, para dar para ver
+  document.querySelectorAll('.versao-num').forEach(el => { el.textContent = window.VERSAO || '?'; });
 
   const ler = (k, p) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : p; } catch { return p; } };
   const gravar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } };
@@ -245,6 +246,17 @@
     if ((drag && drag.ativo) || e.touches.length > 1 || !e.target.closest?.(ROLAVEIS)) e.preventDefault();
   }, { passive: false });
   ['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault()));
+  // Se o navegador rolar a página por conta própria (foco num botão, teclado que fecha no
+  // iPhone...), ela volta para o lugar na hora. Enquanto alguém digita o nome, deixa quieto.
+  const digitando = () => document.activeElement?.matches?.('input, textarea');
+  document.addEventListener('scroll', e => {
+    const el = e.target === document ? document.scrollingElement : e.target;
+    if (!el || digitando() || el.closest?.(ROLAVEIS)) return;
+    if (el.scrollTop || el.scrollLeft) { el.scrollTop = 0; el.scrollLeft = 0; }
+  }, true);
+  const voltarAoTopo = () => { if (!digitando() && (scrollX || scrollY)) scrollTo(0, 0); };
+  document.addEventListener('focusout', () => setTimeout(voltarAoTopo, 50));
+  window.visualViewport?.addEventListener('resize', voltarAoTopo);
   document.addEventListener('dblclick', e => { if (!e.target.closest('dialog')) e.preventDefault(); });
   document.addEventListener('contextmenu', e => { if (e.target.closest('main')) e.preventDefault(); });
 

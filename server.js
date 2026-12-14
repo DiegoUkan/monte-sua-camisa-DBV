@@ -23,9 +23,10 @@ const CONFIAR_PROXY = process.env.CONFIAR_PROXY === '1';
 
 // ---------- Regras do jogo: os MESMOS arquivos que o navegador usa
 const ctx = vm.createContext({ window: {} });
-for (const f of ['dados.js', 'nota.js']) vm.runInContext(fs.readFileSync(path.join(PUBLICO, f), 'utf8'), ctx, { filename: f });
+for (const f of ['versao.js', 'dados.js', 'nota.js']) vm.runInContext(fs.readFileSync(path.join(PUBLICO, f), 'utf8'), ctx, { filename: f });
 const D = ctx.window.DADOS;
 const NOTA = ctx.window.NOTA;
+const VERSAO = ctx.window.VERSAO || '?';
 const IDS = new Set(D.itens.map(i => i.id));
 const NOME_ITEM = Object.fromEntries(D.itens.map(i => [i.id, i.nome]));
 const TAMANHO = { frente: [520, 420] };
@@ -148,7 +149,7 @@ function validarPos(pos) {
 async function api(req, res, url) {
   const rota = url.pathname;
 
-  if (rota === '/api/saude' && req.method === 'GET') return enviar(res, 200, { ok: true });
+  if (rota === '/api/saude' && req.method === 'GET') return enviar(res, 200, { ok: true, versao: VERSAO });
 
   if (rota === '/api/tentativas' && req.method === 'POST') {
     if (!permitir('t:' + ipDe(req), 30, 60_000)) return erro(res, 429, 'Muitos envios seguidos. Espere um minuto.');
@@ -273,7 +274,7 @@ const servidor = http.createServer(async (req, res) => {
   }
 });
 servidor.listen(PORTA, () => {
-  console.log(`Monte sua camisa rodando na porta ${PORTA}. Banco: ${DB_PATH}`);
+  console.log(`Monte sua camisa ${VERSAO} rodando na porta ${PORTA}. Banco: ${DB_PATH}`);
   console.log(`Painel do diretor (link secreto, não compartilhe): /admin/${CHAVE}/`);
   console.log(`  No navegador: http://IP-DO-SERVIDOR:PORTA/admin/${CHAVE}/   (o link também fica em ${ARQ_LINK})`);
 });

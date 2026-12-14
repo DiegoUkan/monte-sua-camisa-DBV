@@ -67,6 +67,10 @@ docker rm -f monte-sua-camisa
 E inicie o app de novo pelo CasaOS (ou reinstale colando o mesmo YAML). Os treinos ficam na pasta
 `/DATA/AppData/monte-sua-camisa/data` e continuam lá.
 
+Só reiniciar o app no CasaOS **não** baixa a versão nova: é preciso o `docker pull` acima. Para conferir qual versão
+está rodando, abra `http://IP-DO-CASAOS:8080/api/saude` ou, no jogo, toque em **Seu nome**: a versão aparece embaixo
+da janela. Ela também aparece na primeira linha do log do app. O número fica em `public/versao.js`.
+
 ## Backup do banco
 
 ```bash
