@@ -135,9 +135,36 @@
   fantasma.hidden = true;
   document.body.appendChild(fantasma);
 
+  // No celular as insígnias ficam pequenas (algumas com 6 a 10 pixels de altura), menores
+  // que a ponta do dedo. Então o dedo pega a peça mais próxima dentro de uma folga, e não
+  // só a que está exatamente embaixo dele. Com o mouse, vale a peça exata.
+  const FOLGA_DEDO = 26;
+  let ultimoToque = false;
+  function pecaPerto(cx, cy, toque, alvo) {
+    const exata = alvo?.closest?.('.colocado:not(.previa)') || null;
+    if (!toque) return exata;
+    let melhor = null;
+    document.querySelectorAll('svg .colocado:not(.previa)').forEach(g => {
+      const r = g.getBoundingClientRect();
+      const d = Math.hypot(Math.max(r.left - cx, 0, cx - r.right), Math.max(r.top - cy, 0, cy - r.bottom));
+      if (d > FOLGA_DEDO) return;
+      // peças grandes (o lenço) perdem para as pequenas que ficam em cima ou ao lado delas
+      const nota = d + 0.15 * Math.sqrt(r.width * r.height);
+      if (!melhor || nota < melhor.nota) melhor = { g, nota };
+    });
+    return melhor ? melhor.g : exata;
+  }
+
   function comecar(e, id, origem, el) {
     if (st.avaliado || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    drag = { id, origem, el, pid: e.pointerId, x0: e.clientX, y0: e.clientY, ativo: false, toque: e.pointerType !== 'mouse', previa: null };
+    const toque = e.pointerType !== 'mouse';
+    drag = { id, origem, el, pid: e.pointerId, x0: e.clientX, y0: e.clientY, ativo: false, toque, previa: null, dx: 0, dy: toque ? -OFFSET_TOQUE : 0 };
+    // Peça que já está na camisa: ela anda junto com o dedo a partir de onde está, sem pular.
+    const p = origem === 'camisa' && st.pos[id], svg = p && svgDe(p.painel);
+    if (svg) {
+      const s = new DOMPoint(p.x, p.y).matrixTransform(svg.getScreenCTM());
+      drag.dx = s.x - e.clientX; drag.dy = s.y - e.clientY;
+    }
   }
   function ativar() {
     drag.ativo = true;
@@ -149,11 +176,23 @@
     fantasma.style.height = `${it.tam.h * esc0}px`;
     fantasma.innerHTML = arteHTML(it);
   }
-  function pontoDe(e) { return { x: e.clientX, y: e.clientY - (drag.toque ? OFFSET_TOQUE : 0) }; }
+  const pontoDe = (e, d = drag) => ({ x: e.clientX + d.dx, y: e.clientY + d.dy });
+  function sobreBandeja(e) {
+    const b = $('#jogando').getBoundingClientRect();
+    return e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom;
+  }
+  // Onde a peça vai cair. Peça que já está na camisa só sai dela se for solta na área das
+  // peças; solta fora da camisa em outro lugar, ela fica na beirada (não some sem querer).
+  function destino(e, d) {
+    if (d.origem === 'camisa' && sobreBandeja(e)) return null;
+    const pt = pontoDe(e, d);
+    const svg = painelEm(pt.x, pt.y) || (d.origem === 'camisa' ? svgDe(st.pos[d.id].painel) : null);
+    return svg ? { svg, p: paraSVG(svg, pt.x, pt.y) } : null;
+  }
   function mover(e) {
-    const it = itemPorId[drag.id], pt = pontoDe(e), svg = painelEm(pt.x, pt.y);
-    if (svg) {
-      const p = paraSVG(svg, pt.x, pt.y);
+    const it = itemPorId[drag.id], alvo = destino(e, drag);
+    if (alvo) {
+      const { svg, p } = alvo;
       if (!drag.previa) drag.previa = grupo(it, p.x, p.y, 'colocado previa');
       const camada = svg.querySelector('.pecas');
       if (drag.previa.parentNode !== camada) inserir(camada, drag.previa);
@@ -161,12 +200,11 @@
       fantasma.hidden = true;
     } else {
       if (drag.previa) drag.previa.remove();
-      const [ax, ay] = ancora(it), w = parseFloat(fantasma.style.width), h = parseFloat(fantasma.style.height);
+      const pt = pontoDe(e), [ax, ay] = ancora(it), w = parseFloat(fantasma.style.width), h = parseFloat(fantasma.style.height);
       fantasma.style.transform = `translate(${pt.x - ax * w}px, ${pt.y - ay * h}px)`;
       fantasma.hidden = false;
     }
-    const b = $('#jogando').getBoundingClientRect();
-    $('#bandeja').classList.toggle('alvo', drag.origem === 'camisa' && !svg && e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom);
+    $('#bandeja').classList.toggle('alvo', drag.origem === 'camisa' && !alvo);
   }
   function soltar(e, cancelado) {
     const d = drag; drag = null;
@@ -177,9 +215,8 @@
     suprimirClique = true;
     setTimeout(() => { suprimirClique = false; }, 0);
     if (cancelado) { renderPecas(); return; }
-    const pt = { x: e.clientX, y: e.clientY - (d.toque ? OFFSET_TOQUE : 0) };
-    const svg = painelEm(pt.x, pt.y);
-    if (svg) { const p = paraSVG(svg, pt.x, pt.y); st.pos[d.id] = { painel: svg.dataset.painel, x: Math.round(p.x), y: Math.round(p.y) }; st.inicio = st.inicio || Date.now(); }
+    const alvo = destino(e, d);
+    if (alvo) { st.pos[d.id] = { painel: alvo.svg.dataset.painel, x: Math.round(alvo.p.x), y: Math.round(alvo.p.y) }; st.inicio = st.inicio || Date.now(); }
     else delete st.pos[d.id];
     renderPecas(); renderBandeja();
   }
@@ -188,7 +225,8 @@
     if (!drag || e.pointerId !== drag.pid) return;
     if (!drag.ativo) {
       const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
-      if (Math.hypot(dx, dy) < 8) return;
+      // na camisa nada rola, então o arrasto começa logo; na barra, espera para saber o sentido
+      if (Math.hypot(dx, dy) < (drag.origem === 'camisa' ? 4 : 8)) return;
       // Na barra de peças, com o dedo: deslizar no sentido da barra rola a barra;
       // puxar para o outro lado (em direção à camisa) pega a peça.
       if (drag.toque && drag.origem === 'bandeja') {
@@ -215,8 +253,9 @@
 
   $('#bandeja').addEventListener('pointerdown', e => { const b = e.target.closest('.peca'); if (b) comecar(e, b.dataset.item, 'bandeja', b); });
   $('#tabuleiro').addEventListener('pointerdown', e => {
-    const g = e.target.closest('.colocado');
-    if (g && !g.classList.contains('previa')) comecar(e, g.dataset.item, 'camisa', g);
+    ultimoToque = e.pointerType !== 'mouse';
+    const g = pecaPerto(e.clientX, e.clientY, ultimoToque, e.target);
+    if (g) comecar(e, g.dataset.item, 'camisa', g);
   });
 
   // tocar numa peça e depois tocar no lugar
@@ -242,11 +281,11 @@
       renderPecas(); renderBandeja(); instrucao();
       return;
     }
-    const g = e.target.closest('.colocado');
+    const g = pecaPerto(e.clientX, e.clientY, ultimoToque, e.target);
     if (g) {
       st.sel = g.dataset.item;
       renderPecas(); renderBandeja();
-      dizer(itemPorId[st.sel].nome, 'Toque no novo lugar. Para tirar da camisa, toque na área das peças.');
+      dizer(itemPorId[st.sel].nome, 'Arraste para o lugar certo ou toque onde ela deve ir. Para tirar, toque na área das peças.');
     }
   });
 
