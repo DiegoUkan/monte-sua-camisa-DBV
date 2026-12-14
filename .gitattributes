@@ -1,0 +1,5 @@
+* text=auto
+# Executados dentro do contêiner Linux: sempre LF, mesmo com autocrlf no Windows.
+*.sh text eol=lf
+Dockerfile text eol=lf
+*.png binary

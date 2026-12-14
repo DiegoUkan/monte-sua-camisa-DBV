@@ -1,0 +1,57 @@
+# CasaOS: App Store > "+" (Instalar um app personalizado) > Importar > cole este arquivo.
+# ANTES de instalar, troque ADMIN_SENHA abaixo pela senha do diretor (pelo menos 8 caracteres).
+# Com a senha de exemplo o servidor não inicia.
+# A imagem é privada: o CasaOS precisa estar logado no registro do GitHub (basta uma vez):
+#   docker login ghcr.io -u DiegoUkan      (senha = token do GitHub com permissão read:packages)
+name: monte-sua-camisa
+services:
+  monte-sua-camisa:
+    image: ghcr.io/diegoukan/monte-sua-camisa-dbv:latest
+    container_name: monte-sua-camisa
+    restart: unless-stopped
+    ports:
+      - "8080:3000"
+    environment:
+      TZ: America/Sao_Paulo
+      # Senha do painel /admin. Só o diretor deve saber.
+      ADMIN_SENHA: "TROQUE-ESTA-SENHA"
+      # Opcional: um texto longo e aleatório. Vazio = o diretor entra de novo depois de cada reinício.
+      SEGREDO_SESSAO: ""
+      # Use "1" só se o site ficar atrás de um proxy reverso com HTTPS (Nginx Proxy Manager, Caddy...).
+      CONFIAR_PROXY: "0"
+    volumes:
+      - /DATA/AppData/monte-sua-camisa/data:/data
+    x-casaos:
+      envs:
+        - container: ADMIN_SENHA
+          description:
+            en_us: Password of the /admin panel (at least 8 characters)
+        - container: SEGREDO_SESSAO
+          description:
+            en_us: Optional long random text that keeps the admin logged in after restarts
+      ports:
+        - container: "3000"
+          description:
+            en_us: Game and /admin panel
+      volumes:
+        - container: /data
+          description:
+            en_us: SQLite database with the trainings
+
+x-casaos:
+  architectures:
+    - amd64
+    - arm64
+  main: monte-sua-camisa
+  author: DiegoUkan
+  developer: DiegoUkan
+  category: Utilities
+  title:
+    en_us: Monte sua camisa
+  tagline:
+    en_us: Jogo dos Desbravadores para treinar as insígnias da camisa
+  description:
+    en_us: Jogo para os Desbravadores treinarem onde vai cada insígnia na camisa do uniforme de gala, com ranking e painel do diretor em /admin.
+  index: /
+  port_map: "8080"
+  scheme: http

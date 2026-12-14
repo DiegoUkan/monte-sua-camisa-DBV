@@ -1,0 +1,4 @@
+dados/
+.env
+node_modules/
+*.zip

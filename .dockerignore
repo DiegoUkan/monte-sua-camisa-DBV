@@ -1,0 +1,8 @@
+.git
+.github
+.env
+dados
+docs
+node_modules
+*.png
+*.zip

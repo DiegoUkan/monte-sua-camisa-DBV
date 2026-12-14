@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Painel do diretor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#efe7d4,#0c1912);--ink:light-dark(#1c2a21,#ede6d4);--painel:light-dark(#fbf7ee,#14281c);--linha:light-dark(#d6c8aa,#2a4535);--suave:light-dark(#55665a,#a7b7aa);--verde:#12452d;--barra:light-dark(#1d6b45,#4fae7c);--trilho:light-dark(#e6dcc6,#203a2b);--amarelo:#f4c20d;--erro:#c8102e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--amarelo);outline-offset:2px}
+header{background:var(--verde);color:#f7f1e3;padding:14px max(16px,3vw);display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between;background-image:repeating-linear-gradient(135deg,#ffffff08 0 14px,transparent 14px 28px)}
+h1{font:700 clamp(28px,4vw,40px)/1.05 'Barlow Condensed',sans-serif;margin:0}
+h1 span{display:block;font:500 15px/1.3 Barlow,sans-serif;opacity:.85;margin-top:4px}
+.topo{display:flex;flex-wrap:wrap;gap:8px}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;font-weight:600;font-size:15px;border:1px solid #ffffff45;border-radius:10px;background:transparent;color:#f7f1e3;cursor:pointer;text-decoration:none}
+.btn:hover{background:#ffffff18}
+main{max-width:1240px;margin:0 auto;padding:20px max(16px,3vw) 40px;display:flex;flex-direction:column;gap:24px}
+h2{font:700 24px/1.1 'Barlow Condensed',sans-serif;margin:0 0 4px}
+.sub{color:var(--suave);font-size:14px;margin:0 0 12px}
+.cartoes{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.cartao{background:var(--painel);border:1px solid var(--linha);border-radius:14px;padding:14px 16px}
+.cartao b{display:block;font:700 44px/1 'Barlow Condensed',sans-serif}
+.cartao span{color:var(--suave);font-size:14px}
+.caixa{background:var(--painel);border:1px solid var(--linha);border-radius:14px;padding:16px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--linha);vertical-align:middle;white-space:nowrap}
+td.quebra{white-space:normal}
+th{font-size:13px;color:var(--suave);font-weight:600}
+th button{border:0;background:none;padding:0;font-weight:600;cursor:pointer;color:inherit;font-size:13px}
+th button[aria-sort=ascending]::after{content:' ▲'}th button[aria-sort=descending]::after{content:' ▼'}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.pos{font:700 20px/1 'Barlow Condensed',sans-serif;color:var(--suave)}
+.nome{border:0;background:none;padding:6px 0;font-weight:700;cursor:pointer;text-decoration:underline;text-decoration-color:var(--linha);text-underline-offset:4px;text-align:left}
+.nome:hover{text-decoration-color:currentColor}
+.barra{display:flex;align-items:center;gap:8px;min-width:140px}
+.barra i{flex:1;height:10px;border-radius:5px;background:var(--trilho);position:relative;overflow:hidden}
+.barra i::after{content:'';position:absolute;inset:0 auto 0 0;width:var(--v);background:var(--barra);border-radius:0 5px 5px 0}
+.barra b{min-width:2.4em;text-align:right;font-variant-numeric:tabular-nums}
+.vazio{color:var(--suave);margin:8px 0}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chip{font-size:12.5px;border:1px solid var(--linha);border-radius:999px;padding:1px 8px;white-space:nowrap}
+.chip.z{border-color:var(--erro);color:var(--erro)}
+.acao{border:1px solid var(--linha);background:transparent;border-radius:8px;min-height:36px;padding:0 10px;cursor:pointer;font-size:14px}
+.acao.perigo{color:var(--erro);border-color:var(--erro)}
+#login{max-width:420px;margin:12vh auto 0;display:flex;flex-direction:column;gap:10px}
+#login label{font-weight:600}
+#login input{min-height:48px;padding:0 14px;border-radius:10px;border:2px solid var(--linha);background:var(--bg);font-size:17px}
+#login button{min-height:48px;border-radius:12px;border:0;background:var(--verde);color:#f7f1e3;font-weight:700;font-size:16px;cursor:pointer}
+.erro{color:var(--erro);margin:0;min-height:1.3em;font-size:14px}
+#detalhe[hidden],#painel[hidden],#login[hidden]{display:none}
+.det-topo{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+@media(max-width:600px){.cartao b{font-size:36px}th,td{padding:8px 6px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Painel do diretor<span>Treinos do jogo "Monte sua camisa"</span></h1>
+  <div class="topo" id="botoes" hidden>
+    <button type="button" class="btn" id="atualizar">Atualizar</button>
+    <a class="btn" href="api/admin/csv" id="csv">Baixar planilha</a>
+    <button type="button" class="btn" id="sair">Sair</button>
+  </div>
+</header>
+
+<form id="login" class="caixa" hidden>
+  <h2>Entrar</h2>
+  <label for="senha">Senha do diretor</label>
+  <input id="senha" type="password" autocomplete="current-password" required>
+  <p class="erro" id="login-erro" role="alert"></p>
+  <button type="submit">Entrar</button>
+</form>
+
+<main id="painel" hidden>
+  <section class="cartoes" id="cartoes" aria-label="Resumo"></section>
+
+  <section class="caixa">
+    <h2>Ranking</h2>
+    <p class="sub">Clique no nome para ver todos os treinos da pessoa. Clique no título da coluna para ordenar.</p>
+    <div class="scroll"><table>
+      <thead><tr>
+        <th>#</th>
+        <th><button type="button" data-col="nome">Nome</button></th>
+        <th class="num"><button type="button" data-col="tentativas">Treinos</button></th>
+        <th class="num"><button type="button" data-col="tempo_total_s">Tempo treinando</button></th>
+        <th><button type="button" data-col="media" aria-sort="descending">Nota média</button></th>
+        <th class="num"><button type="button" data-col="melhor">Melhor</button></th>
+        <th class="num"><button type="button" data-col="ultima_nota">Última</button></th>
+        <th><button type="button" data-col="ultima">Último treino</button></th>
+      </tr></thead>
+      <tbody id="ranking"></tbody>
+    </table></div>
+  </section>
+
+  <section class="caixa" id="detalhe" hidden>
+    <div class="det-topo">
+      <div><h2 id="det-nome"></h2><p class="sub" id="det-resumo"></p></div>
+      <div class="topo"><button type="button" class="acao" id="det-fechar">Fechar</button><button type="button" class="acao perigo" id="det-apagar">Apagar esta pessoa</button></div>
+    </div>
+    <div class="scroll"><table>
+      <thead><tr><th>Data</th><th>Nota</th><th class="num">Duração</th><th>Nota por peça</th><th></th></tr></thead>
+      <tbody id="det-lista"></tbody>
+    </table></div>
+  </section>
+
+  <section class="caixa">
+    <h2>Onde mais erram</h2>
+    <p class="sub">Nota média de cada peça em todos os treinos. "Lugar errado" conta as vezes em que a peça ficou fora do lugar (nota 0).</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Peça</th><th>Nota média</th><th class="num">Perfeito</th><th class="num">Lugar errado</th></tr></thead>
+      <tbody id="pecas"></tbody>
+    </table></div>
+  </section>
+</main>
+
+<script src="admin.js"></script>
+</body>
+</html>

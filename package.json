@@ -1,0 +1,13 @@
+{
+  "name": "monte-sua-camisa",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Jogo para treinar a posição das insígnias na camisa do uniforme de gala do Desbravador, com painel do diretor.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.js"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}
