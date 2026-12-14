@@ -3,7 +3,7 @@
 Jogo para os Desbravadores treinarem onde vai cada peça na camisa cáqui do uniforme de gala masculino, com painel do diretor.
 
 - **Jogo:** `http://SEU-SERVIDOR:8080/`. A pessoa informa o nome, arrasta as peças sem nenhuma dica e pede a nota. A nota mostra, na própria camisa, onde cada peça devia ficar.
-- **Painel do diretor:** `http://SEU-SERVIDOR:8080/admin`. Protegido por senha. Mostra o ranking, quantas vezes cada pessoa treinou, o tempo de treino, a nota média, a melhor e a última nota, o histórico de cada treino e as peças em que mais erram. Também baixa tudo numa planilha (CSV).
+- **Painel do diretor:** num link secreto e comprido, `http://SEU-SERVIDOR:8080/admin/<chave>/`. Não tem senha: quem tem o link entra; sem ele, o painel nem aparece (o endereço `/admin` dá "página não encontrada"). Mostra o ranking, quantas vezes cada pessoa treinou, o tempo de treino, a nota média, a melhor e a última nota, o histórico de cada treino e as peças em que mais erram. Também baixa tudo numa planilha (CSV).
 - **Banco de dados:** SQLite, no próprio servidor (`/DATA/AppData/monte-sua-camisa/data/treinos.db` no CasaOS). Nada sai do seu servidor.
 
 ![Camisa completa](docs/camisa-completa.png)
@@ -16,19 +16,43 @@ A cada push na `main`, a action `.github/workflows/imagem-docker.yml` publica
 1. Como o repositório é privado, a imagem também é. Se o CasaOS ainda não estiver logado no registro do GitHub,
    rode no terminal dele (SSH) `docker login ghcr.io -u DiegoUkan` e use como senha um token do GitHub (classic)
    com `read:packages`. Se já fez isso para outro app seu, não precisa repetir.
-2. Copie o [`docker-compose.yml`](docker-compose.yml) e troque `TROQUE-ESTA-SENHA` pela senha do diretor
-   (pelo menos 8 caracteres). Com a senha de exemplo o servidor não inicia.
+2. Copie o [`docker-compose.yml`](docker-compose.yml).
 3. No CasaOS: App Store, depois **+** (*Custom Install*), depois **Import**, e cole o arquivo.
-4. Abra `http://IP-DO-CASAOS:8080` (jogo) e `http://IP-DO-CASAOS:8080/admin` (painel).
+4. Abra `http://IP-DO-CASAOS:8080` (jogo).
+5. Pegue o link do painel do diretor (veja abaixo) e guarde nos favoritos.
 
 Para usar outra porta, troque o `8080` em `ports` e em `port_map`.
 
 Em outro servidor com Docker, o mesmo arquivo funciona com `docker compose up -d` (troque a pasta do volume se
 não existir `/DATA`). Para gerar a imagem na própria máquina: `docker build -t ghcr.io/diegoukan/monte-sua-camisa-dbv:latest .`
 
+## Link do painel do diretor
+
+No primeiro início o servidor sorteia uma chave de 43 letras e números (impossível de adivinhar) e guarda em
+`/DATA/AppData/monte-sua-camisa/data/link-admin.txt`. O link continua o mesmo depois de reiniciar ou atualizar o app.
+Para ver o link:
+
+- no CasaOS, abra os registros (*logs*) do app: a linha `Painel do diretor` mostra o caminho `/admin/<chave>/`;
+- ou, no terminal do CasaOS:
+
+```bash
+docker logs monte-sua-camisa | grep admin
+```
+
+- ou leia o arquivo: `sudo cat /DATA/AppData/monte-sua-camisa/data/link-admin.txt`.
+
+O endereço fica `http://IP-DO-CASAOS:8080/admin/<chave>/`. Dentro do painel, o botão **Copiar link do painel** copia o endereço.
+
+**Se o link vazar**, apague o arquivo e reinicie o app: sai um link novo e o antigo para de funcionar.
+
+```bash
+sudo rm /DATA/AppData/monte-sua-camisa/data/link-admin.txt
+docker restart monte-sua-camisa
+```
+
 ## HTTPS (recomendado)
 
-A senha do admin vai do navegador ao servidor no login. Se o site for acessado pela internet, coloque-o atrás do proxy reverso que você já usa (Nginx Proxy Manager, Traefik, Caddy...) com HTTPS. Nesse caso, ponha `CONFIAR_PROXY: "1"` no `docker-compose.yml`, para o servidor reconhecer o HTTPS e o IP real de quem acessa.
+Como o link é a única chave do painel, se o site for acessado pela internet coloque-o atrás do proxy reverso que você já usa (Nginx Proxy Manager, Traefik, Caddy...) com HTTPS, para o link não passar aberto pela rede. Nesse caso, ponha `CONFIAR_PROXY: "1"` no `docker-compose.yml`, para o servidor reconhecer o IP real de quem acessa.
 
 ## Atualizar
 
@@ -62,7 +86,7 @@ As posições e os desenhos seguem o quadro "Posição dos itens permitidos no u
 É preciso ter Node.js 22.13 ou mais novo. Não há dependências para instalar.
 
 ```bash
-ADMIN_SENHA=uma-senha-forte npm start
+npm start
 ```
 
-O banco fica em `dados/treinos.db`.
+O banco fica em `dados/treinos.db` e o link do painel em `dados/link-admin.txt` (também aparece no terminal ao iniciar).

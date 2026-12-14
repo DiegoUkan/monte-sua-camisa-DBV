@@ -1,6 +1,7 @@
 # CasaOS: App Store > "+" (Instalar um app personalizado) > Importar > cole este arquivo.
-# ANTES de instalar, troque ADMIN_SENHA abaixo pela senha do diretor (pelo menos 8 caracteres).
-# Com a senha de exemplo o servidor não inicia.
+# O painel do diretor não tem senha: ele abre por um link secreto, criado no primeiro início.
+# Para ver o link: no CasaOS, abra os registros (logs) do app; ou, no terminal,
+#   docker logs monte-sua-camisa | grep admin
 # A imagem é privada: o CasaOS precisa estar logado no registro do GitHub (basta uma vez):
 #   docker login ghcr.io -u DiegoUkan      (senha = token do GitHub com permissão read:packages)
 name: monte-sua-camisa
@@ -13,30 +14,23 @@ services:
       - "8080:3000"
     environment:
       TZ: America/Sao_Paulo
-      # Senha do painel /admin. Só o diretor deve saber.
-      ADMIN_SENHA: "TROQUE-ESTA-SENHA"
-      # Opcional: um texto longo e aleatório. Vazio = o diretor entra de novo depois de cada reinício.
-      SEGREDO_SESSAO: ""
       # Use "1" só se o site ficar atrás de um proxy reverso com HTTPS (Nginx Proxy Manager, Caddy...).
       CONFIAR_PROXY: "0"
     volumes:
       - /DATA/AppData/monte-sua-camisa/data:/data
     x-casaos:
       envs:
-        - container: ADMIN_SENHA
+        - container: CONFIAR_PROXY
           description:
-            en_us: Password of the /admin panel (at least 8 characters)
-        - container: SEGREDO_SESSAO
-          description:
-            en_us: Optional long random text that keeps the admin logged in after restarts
+            en_us: Use 1 only behind a reverse proxy with HTTPS
       ports:
         - container: "3000"
           description:
-            en_us: Game and /admin panel
+            en_us: Game and the director panel (secret link)
       volumes:
         - container: /data
           description:
-            en_us: SQLite database with the trainings
+            en_us: SQLite database with the trainings and the secret link of the director panel
 
 x-casaos:
   architectures:
@@ -51,7 +45,7 @@ x-casaos:
   tagline:
     en_us: Jogo dos Desbravadores para treinar as insígnias da camisa
   description:
-    en_us: Jogo para os Desbravadores treinarem onde vai cada insígnia na camisa do uniforme de gala, com ranking e painel do diretor em /admin.
+    en_us: Jogo para os Desbravadores treinarem onde vai cada insígnia na camisa do uniforme de gala, com ranking e painel do diretor num link secreto.
   index: /
   port_map: "8080"
   scheme: http

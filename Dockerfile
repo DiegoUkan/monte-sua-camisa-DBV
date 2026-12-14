@@ -8,6 +8,7 @@ ENV NODE_ENV=production \
 WORKDIR /app
 COPY package.json server.js ./
 COPY public ./public
+COPY admin ./admin
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh && mkdir -p /data && chown node:node /data
 VOLUME ["/data"]

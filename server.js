@@ -3,7 +3,9 @@
   Servidor do "Monte sua camisa".
   - Serve o jogo (pasta public/).
   - Salva cada treino num banco SQLite local (arquivo em DB_PATH).
-  - /admin: painel do diretor, protegido por senha (ADMIN_SENHA).
+  - Painel do diretor num link secreto: /admin/<chave>/. A chave é sorteada no primeiro
+    início, fica salva em link-admin.txt (na pasta do banco) e aparece no log ao iniciar.
+    Quem tem o link entra sem senha; sem ele, o painel nem parece existir.
   Sem dependências externas: usa só o Node (22.13 ou mais novo).
 */
 const http = require('node:http');
@@ -16,15 +18,8 @@ const { DatabaseSync } = require('node:sqlite');
 const PORTA = Number(process.env.PORT) || 3000;
 const PUBLICO = path.join(__dirname, 'public');
 const DB_PATH = process.env.DB_PATH || path.join(__dirname, 'dados', 'treinos.db');
-const SENHA = process.env.ADMIN_SENHA || '';
-const SEGREDO = process.env.SEGREDO_SESSAO || crypto.randomBytes(32).toString('hex');
+const ADMIN = path.join(__dirname, 'admin');
 const CONFIAR_PROXY = process.env.CONFIAR_PROXY === '1';
-const SESSAO_HORAS = 12;
-
-if (SENHA.length < 8 || /^troque-esta-senha$/i.test(SENHA)) {
-  console.error('ERRO: defina a variável ADMIN_SENHA com pelo menos 8 caracteres (e troque a senha de exemplo).');
-  process.exit(1);
-}
 
 // ---------- Regras do jogo: os MESMOS arquivos que o navegador usa
 const ctx = vm.createContext({ window: {} });
@@ -38,6 +33,25 @@ const TAMANHO = { frente: [520, 420] };
 // ---------- Banco de dados
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
 const db = new DatabaseSync(DB_PATH);
+
+// ---------- Link secreto do painel do diretor
+// 32 bytes aleatórios = 43 letras e números: impossível de adivinhar.
+// Para trocar o link (se ele vazar): apague link-admin.txt e reinicie o app.
+const ARQ_LINK = path.join(path.dirname(DB_PATH), 'link-admin.txt');
+function lerOuCriarChave() {
+  try {
+    const c = fs.readFileSync(ARQ_LINK, 'utf8').trim();
+    if (/^[A-Za-z0-9_-]{32,}$/.test(c)) return c;
+    console.warn(`AVISO: ${ARQ_LINK} não tem uma chave válida (mínimo 32 letras, números, - ou _). Criando outra.`);
+  } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  const c = crypto.randomBytes(32).toString('base64url');
+  fs.writeFileSync(ARQ_LINK, c + '\n', { mode: 0o600 });
+  return c;
+}
+const CHAVE = lerOuCriarChave();
+const hash = v => crypto.createHash('sha256').update(String(v)).digest();
+const HASH_CHAVE = hash(CHAVE);
+const chaveOk = c => crypto.timingSafeEqual(hash(c), HASH_CHAVE);
 db.exec(`
   PRAGMA journal_mode = WAL;
   PRAGMA foreign_keys = ON;
@@ -117,24 +131,6 @@ function lerCorpo(req, max = 32 * 1024) {
   });
 }
 
-// ---------- Sessão do admin (cookie assinado)
-const assinar = v => crypto.createHmac('sha256', SEGREDO).update(v).digest('base64url');
-const hash = v => crypto.createHash('sha256').update(String(v)).digest();
-function cookieSessao(req) {
-  const m = /(?:^|;\s*)adm=([^;]+)/.exec(req.headers.cookie || '');
-  return m ? decodeURIComponent(m[1]) : '';
-}
-function adminOk(req) {
-  const [exp, sig] = cookieSessao(req).split('.');
-  if (!exp || !sig || Number(exp) < Date.now()) return false;
-  const a = Buffer.from(sig), b = Buffer.from(assinar(exp));
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
-const ehHttps = req => req.socket.encrypted || (CONFIAR_PROXY && req.headers['x-forwarded-proto'] === 'https');
-function definirCookie(req, valor, maxAge) {
-  return `adm=${encodeURIComponent(valor)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${ehHttps(req) ? '; Secure' : ''}`;
-}
-
 // ---------- Validação do envio do jogador
 function validarPos(pos) {
   if (!pos || typeof pos !== 'object' || Array.isArray(pos)) return null;
@@ -172,72 +168,80 @@ async function api(req, res, url) {
     return enviar(res, 201, { nota: total, resumo: { tentativas: resumo.tentativas, melhor: resumo.melhor, media: resumo.media } });
   }
 
-  if (rota === '/api/admin/login' && req.method === 'POST') {
-    if (!permitir('l:' + ipDe(req), 10, 15 * 60_000)) return erro(res, 429, 'Muitas tentativas. Espere 15 minutos.');
-    const corpo = await lerCorpo(req, 4096);
-    if (!crypto.timingSafeEqual(hash(corpo.senha || ''), hash(SENHA))) return erro(res, 401, 'Senha incorreta.');
-    const exp = String(Date.now() + SESSAO_HORAS * 3600_000);
-    return enviar(res, 200, { ok: true }, undefined, { 'Set-Cookie': definirCookie(req, `${exp}.${assinar(exp)}`, SESSAO_HORAS * 3600) });
-  }
-  if (rota === '/api/admin/logout' && req.method === 'POST') {
-    return enviar(res, 200, { ok: true }, undefined, { 'Set-Cookie': definirCookie(req, '', 0) });
-  }
-
-  if (rota.startsWith('/api/admin/')) {
-    if (!adminOk(req)) return erro(res, 401, 'Faça login.');
-    // pedidos que mudam dados precisam vir da própria página
-    if (req.method !== 'GET' && req.headers['x-requested-with'] !== 'painel') return erro(res, 403, 'Pedido recusado.');
-
-    if (rota === '/api/admin/resumo' && req.method === 'GET') {
-      const jogadores = sql.ranking.all().map(r => ({ ...r }));
-      const todas = sql.todas.all();
-      const semana = Date.now() - 7 * 86400_000;
-      const pecas = D.itens.map(it => ({ id: it.id, nome: it.nome, n: 0, soma: 0, perfeito: 0, errado: 0 }));
-      const porId = Object.fromEntries(pecas.map(p => [p.id, p]));
-      for (const t of todas) {
-        for (const d of JSON.parse(t.detalhes)) {
-          const p = porId[d.id]; if (!p) continue;
-          p.n++; p.soma += d.nota; if (d.nota === 100) p.perfeito++; if (d.nota === 0) p.errado++;
-        }
-      }
-      const geral = {
-        jogadores: jogadores.filter(j => j.tentativas > 0).length,
-        tentativas: todas.length,
-        media: todas.length ? Math.round(todas.reduce((s, t) => s + t.nota, 0) / todas.length * 10) / 10 : null,
-        semana: todas.filter(t => Date.parse(t.criado_em) >= semana).length,
-      };
-      return enviar(res, 200, {
-        geral, jogadores,
-        pecas: pecas.map(p => ({ id: p.id, nome: p.nome, media: p.n ? Math.round(p.soma / p.n) : null, perfeito_pct: p.n ? Math.round(p.perfeito / p.n * 100) : null, errado_pct: p.n ? Math.round(p.errado / p.n * 100) : null })),
-      });
-    }
-
-    let m = /^\/api\/admin\/jogador\/(\d+)$/.exec(rota);
-    if (m && req.method === 'GET') {
-      const j = sql.jogador.get(Number(m[1]));
-      if (!j) return erro(res, 404, 'Jogador não encontrado.');
-      const tentativas = sql.tentativasDe.all(j.id).map(t => ({
-        id: t.id, nota: t.nota, duracao_s: t.duracao_s, criado_em: t.criado_em,
-        itens: JSON.parse(t.detalhes).map(d => ({ id: d.id, nome: NOME_ITEM[d.id] || d.id, nota: d.nota })),
-      }));
-      return enviar(res, 200, { id: j.id, nome: j.nome, criado_em: j.criado_em, tentativas });
-    }
-    if (m && req.method === 'DELETE') { sql.apagarJogador.run(Number(m[1])); return enviar(res, 200, { ok: true }); }
-
-    m = /^\/api\/admin\/tentativa\/(\d+)$/.exec(rota);
-    if (m && req.method === 'DELETE') { sql.apagarTentativa.run(Number(m[1])); return enviar(res, 200, { ok: true }); }
-
-    if (rota === '/api/admin/csv' && req.method === 'GET') {
-      const esc = v => { const s = String(v ?? ''); return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : (/^[=+\-@]/.test(s) ? `'${s}` : s); };
-      const linhas = [['data', 'jogador', 'nota', 'duracao_segundos', ...D.itens.map(i => i.nome)].map(esc).join(';')];
-      for (const t of sql.todas.all()) {
-        const det = Object.fromEntries(JSON.parse(t.detalhes).map(d => [d.id, d.nota]));
-        linhas.push([dataLocal(t.criado_em), t.nome, t.nota, t.duracao_s, ...D.itens.map(i => det[i.id] ?? '')].map(esc).join(';'));
-      }
-      return enviar(res, 200, '﻿' + linhas.join('\r\n'), 'text/csv; charset=utf-8', { 'Content-Disposition': 'attachment; filename="treinos-camisa.csv"' });
-    }
-  }
   return erro(res, 404, 'Rota não encontrada.');
+}
+
+// ---------- Painel do diretor: /admin/<chave>/...
+// Cabeçalhos extras: o link nunca vai para outro site (Referer), nem para buscadores.
+const PRIVADO = { 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow, noarchive' };
+const enviarAdm = (res, status, corpo, tipo, extra = {}) => enviar(res, status, corpo, tipo, { ...PRIVADO, ...extra });
+const naoEncontrada = res => enviar(res, 404, 'Página não encontrada.', 'text/plain; charset=utf-8');
+
+async function admin(req, res, chave, resto) {
+  if (!chaveOk(chave)) return naoEncontrada(res);
+  if (!resto) return enviarAdm(res, 308, '', 'text/plain; charset=utf-8', { Location: `/admin/${CHAVE}/` });
+  if (req.method === 'GET' || req.method === 'HEAD') {
+    const arq = { '/': 'index.html', '/admin.js': 'admin.js' }[resto];
+    if (arq) {
+      res.writeHead(200, { ...CABECALHOS, ...PRIVADO, 'Content-Type': TIPOS[path.extname(arq)], 'Cache-Control': 'no-store' });
+      return req.method === 'HEAD' ? res.end() : fs.createReadStream(path.join(ADMIN, arq)).on('error', () => res.destroy()).pipe(res);
+    }
+  }
+  if (!resto.startsWith('/api/')) return naoEncontrada(res);
+  const rota = resto.slice(4);
+  // pedidos que mudam dados precisam vir da própria página
+  if (req.method !== 'GET' && req.headers['x-requested-with'] !== 'painel') return enviarAdm(res, 403, { erro: 'Pedido recusado.' });
+
+  if (rota === '/resumo' && req.method === 'GET') {
+    const jogadores = sql.ranking.all().map(r => ({ ...r }));
+    const todas = sql.todas.all();
+    const semana = Date.now() - 7 * 86400_000;
+    const pecas = D.itens.map(it => ({ id: it.id, nome: it.nome, n: 0, soma: 0, perfeito: 0, errado: 0 }));
+    const porId = Object.fromEntries(pecas.map(p => [p.id, p]));
+    for (const t of todas) {
+      for (const d of JSON.parse(t.detalhes)) {
+        const p = porId[d.id]; if (!p) continue;
+        p.n++; p.soma += d.nota; if (d.nota === 100) p.perfeito++; if (d.nota === 0) p.errado++;
+      }
+    }
+    const geral = {
+      jogadores: jogadores.filter(j => j.tentativas > 0).length,
+      tentativas: todas.length,
+      media: todas.length ? Math.round(todas.reduce((s, t) => s + t.nota, 0) / todas.length * 10) / 10 : null,
+      semana: todas.filter(t => Date.parse(t.criado_em) >= semana).length,
+    };
+    return enviarAdm(res, 200, {
+      geral, jogadores,
+      pecas: pecas.map(p => ({ id: p.id, nome: p.nome, media: p.n ? Math.round(p.soma / p.n) : null, perfeito_pct: p.n ? Math.round(p.perfeito / p.n * 100) : null, errado_pct: p.n ? Math.round(p.errado / p.n * 100) : null })),
+    });
+  }
+
+  let m = /^\/jogador\/(\d+)$/.exec(rota);
+  if (m && req.method === 'GET') {
+    const j = sql.jogador.get(Number(m[1]));
+    if (!j) return enviarAdm(res, 404, { erro: 'Jogador não encontrado.' });
+    const tentativas = sql.tentativasDe.all(j.id).map(t => ({
+      id: t.id, nota: t.nota, duracao_s: t.duracao_s, criado_em: t.criado_em,
+      itens: JSON.parse(t.detalhes).map(d => ({ id: d.id, nome: NOME_ITEM[d.id] || d.id, nota: d.nota })),
+    }));
+    return enviarAdm(res, 200, { id: j.id, nome: j.nome, criado_em: j.criado_em, tentativas });
+  }
+  if (m && req.method === 'DELETE') { sql.apagarJogador.run(Number(m[1])); return enviarAdm(res, 200, { ok: true }); }
+
+  m = /^\/tentativa\/(\d+)$/.exec(rota);
+  if (m && req.method === 'DELETE') { sql.apagarTentativa.run(Number(m[1])); return enviarAdm(res, 200, { ok: true }); }
+
+  if (rota === '/planilha.csv' && req.method === 'GET') {
+    const esc = v => { const s = String(v ?? ''); return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : (/^[=+\-@]/.test(s) ? `'${s}` : s); };
+    const linhas = [['data', 'jogador', 'nota', 'duracao_segundos', ...D.itens.map(i => i.nome)].map(esc).join(';')];
+    for (const t of sql.todas.all()) {
+      const det = Object.fromEntries(JSON.parse(t.detalhes).map(d => [d.id, d.nota]));
+      linhas.push([dataLocal(t.criado_em), t.nome, t.nota, t.duracao_s, ...D.itens.map(i => det[i.id] ?? '')].map(esc).join(';'));
+    }
+    return enviarAdm(res, 200, '﻿' + linhas.join('\r\n'), 'text/csv; charset=utf-8', { 'Content-Disposition': 'attachment; filename="treinos-camisa.csv"' });
+  }
+
+  return enviarAdm(res, 404, { erro: 'Rota não encontrada.' });
 }
 
 // ---------- Arquivos do site
@@ -245,7 +249,6 @@ const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 function arquivo(req, res, url) {
   let rel = decodeURIComponent(url.pathname);
   if (rel === '/' || rel === '') rel = '/index.html';
-  if (rel === '/admin' || rel === '/admin/') rel = '/admin.html';
   const alvo = path.normalize(path.join(PUBLICO, rel));
   if (!alvo.startsWith(PUBLICO + path.sep)) return erro(res, 403, 'Proibido.');
   fs.stat(alvo, (e, st) => {
@@ -260,6 +263,8 @@ const servidor = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
+    const adm = /^\/admin\/([^/]+)(\/.*)?$/.exec(url.pathname);
+    if (adm) return await admin(req, res, adm[1], adm[2] || '');
     if (req.method !== 'GET' && req.method !== 'HEAD') return erro(res, 405, 'Método não permitido.');
     return arquivo(req, res, url);
   } catch (e) {
@@ -267,7 +272,11 @@ const servidor = http.createServer(async (req, res) => {
     if (!e.status) console.error(e);
   }
 });
-servidor.listen(PORTA, () => console.log(`Monte sua camisa rodando na porta ${PORTA}. Banco: ${DB_PATH}`));
+servidor.listen(PORTA, () => {
+  console.log(`Monte sua camisa rodando na porta ${PORTA}. Banco: ${DB_PATH}`);
+  console.log(`Painel do diretor (link secreto, não compartilhe): /admin/${CHAVE}/`);
+  console.log(`  No navegador: http://IP-DO-SERVIDOR:PORTA/admin/${CHAVE}/   (o link também fica em ${ARQ_LINK})`);
+});
 const fechar = () => { servidor.close(() => { db.close(); process.exit(0); }); setTimeout(() => process.exit(0), 3000).unref(); };
 process.on('SIGTERM', fechar);
 process.on('SIGINT', fechar);

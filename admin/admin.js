@@ -1,4 +1,4 @@
-/* Painel do diretor: lê os treinos do servidor (só com login). */
+/* Painel do diretor: lê os treinos do servidor. Abre só pelo link secreto (/admin/<chave>/). */
 {
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -11,28 +11,21 @@
 
   async function pedir(url, opcoes = {}) {
     const r = await fetch(url, { ...opcoes, headers: { 'X-Requested-With': 'painel', ...(opcoes.body ? { 'Content-Type': 'application/json' } : {}) } });
-    if (r.status === 401 && !url.endsWith('/login')) { mostrarLogin(); throw new Error('login'); }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.erro || 'Erro ao falar com o servidor.');
     return j;
   }
 
-  function mostrarLogin() {
-    $('#painel').hidden = true; $('#botoes').hidden = true; $('#login').hidden = false;
-    $('#senha').value = ''; $('#senha').focus();
-  }
-  $('#login').addEventListener('submit', async e => {
-    e.preventDefault();
-    $('#login-erro').textContent = '';
-    try { await pedir('api/admin/login', { method: 'POST', body: JSON.stringify({ senha: $('#senha').value }) }); carregar(); }
-    catch (err) { $('#login-erro').textContent = err.message; }
+  $('#copiar').addEventListener('click', async () => {
+    const link = location.origin + location.pathname;
+    try { await navigator.clipboard.writeText(link); $('#copiar').textContent = 'Link copiado!'; setTimeout(() => { $('#copiar').textContent = 'Copiar link do painel'; }, 2500); }
+    catch { prompt('Copie o link do painel:', link); }
   });
-  $('#sair').addEventListener('click', async () => { await pedir('api/admin/logout', { method: 'POST' }).catch(() => { }); mostrarLogin(); });
   $('#atualizar').addEventListener('click', () => carregar());
 
   async function carregar() {
-    try { resumo = await pedir('api/admin/resumo'); } catch (e) { if (e.message !== 'login') alert(e.message); return; }
-    $('#login').hidden = true; $('#painel').hidden = false; $('#botoes').hidden = false;
+    try { resumo = await pedir('api/resumo'); } catch (e) { alert(e.message); return; }
+    $('#painel').hidden = false;
     const g = resumo.geral;
     $('#cartoes').innerHTML = [
       [g.jogadores, 'desbravadores treinando'],
@@ -73,7 +66,7 @@
 
   async function abrir(id, rolar) {
     let j;
-    try { j = await pedir(`api/admin/jogador/${id}`); } catch (e) { if (e.message !== 'login') { aberto = null; $('#detalhe').hidden = true; } return; }
+    try { j = await pedir(`api/jogador/${id}`); } catch { aberto = null; $('#detalhe').hidden = true; return; }
     aberto = id;
     const t = j.tentativas, notas = t.map(x => x.nota);
     const media = notas.length ? Math.round(notas.reduce((a, b) => a + b, 0) / notas.length * 10) / 10 : null;
@@ -94,11 +87,11 @@
   $('#det-lista').addEventListener('click', async e => {
     const b = e.target.closest('[data-apagar]');
     if (!b || !confirm('Apagar este treino? Não dá para desfazer.')) return;
-    try { await pedir(`api/admin/tentativa/${b.dataset.apagar}`, { method: 'DELETE' }); carregar(); } catch (err) { if (err.message !== 'login') alert(err.message); }
+    try { await pedir(`api/tentativa/${b.dataset.apagar}`, { method: 'DELETE' }); carregar(); } catch (err) { alert(err.message); }
   });
   $('#det-apagar').addEventListener('click', async () => {
     if (!aberto || !confirm(`Apagar ${$('#det-nome').textContent} e todos os treinos dessa pessoa? Não dá para desfazer.`)) return;
-    try { await pedir(`api/admin/jogador/${aberto}`, { method: 'DELETE' }); aberto = null; $('#detalhe').hidden = true; carregar(); } catch (err) { if (err.message !== 'login') alert(err.message); }
+    try { await pedir(`api/jogador/${aberto}`, { method: 'DELETE' }); aberto = null; $('#detalhe').hidden = true; carregar(); } catch (err) { alert(err.message); }
   });
 
   carregar();
